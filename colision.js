@@ -8,144 +8,121 @@ canvas.height = window_height;
 canvas.width = window_width;
 canvas.style.background = "#ff8";
 
-class Circle {
-  constructor(x, y, radius, color, text, speed) {
+// Contador de estrellas eliminadas
+let removedCount = 0;
+
+// Mostrar contador en pantalla
+function drawCounter() {
+  ctx.font = "24px Arial";
+  ctx.fillStyle = "#333";
+  ctx.textAlign = "right";
+  ctx.fillText(`Eliminadas: ${removedCount}`, window_width - 20, 30);
+}
+
+// --- Clase Estrella ---
+class Star {
+  constructor(x, y, size, color, speed) {
     this.posX = x;
     this.posY = y;
-    this.radius = radius;
+    this.size = size;
     this.color = color;
-    this.originalColor = color; // Guardar color original
-    this.text = text;
     this.speed = speed;
-    this.dx = 1 * this.speed;
-    this.dy = 1 * this.speed;
-    this.isFlashing = false; // Indica si está "flasheando"
   }
 
   draw(context) {
     context.beginPath();
-    context.strokeStyle = this.color;
-    context.textAlign = "center";
-    context.textBaseline = "middle";
-    context.font = "20px Arial";
-    context.fillText(this.text, this.posX, this.posY);
-    context.lineWidth = 2;
-    context.arc(this.posX, this.posY, this.radius, 0, Math.PI * 2, false);
-    context.stroke();
+    context.fillStyle = this.color;
+    this.drawStar(context, this.posX, this.posY, 5, this.size / 2, this.size / 4);
+    context.fill();
+  }
+
+  // Dibuja una estrella
+  drawStar(context, x, y, points, outerRadius, innerRadius) {
+    const step = Math.PI / points;
+    context.moveTo(x, y - outerRadius);
+    for (let i = 0; i < 2 * points; i++) {
+      const r = i % 2 === 0 ? outerRadius : innerRadius;
+      const angle = i * step - Math.PI / 2;
+      context.lineTo(x + r * Math.cos(angle), y + r * Math.sin(angle));
+    }
     context.closePath();
   }
 
   update(context) {
+    this.posY += this.speed;
     this.draw(context);
 
-    // Actualizar posición
-    this.posX += this.dx;
-    this.posY += this.dy;
-
-    // Rebotar en los bordes
-    if (this.posX + this.radius > window_width || this.posX - this.radius < 0) {
-      this.dx = -this.dx;
-    }
-    if (this.posY + this.radius > window_height || this.posY - this.radius < 0) {
-      this.dy = -this.dy;
+    // Reiniciar arriba si sale del canvas
+    if (this.posY - this.size > window_height) {
+      this.resetPosition();
     }
   }
 
-  // Detectar colisión con otro círculo
-  detectCollision(other) {
-    const dx = this.posX - other.posX;
-    const dy = this.posY - other.posY;
+  // Reinicia la posición arriba
+  resetPosition() {
+    this.posY = -this.size;
+    this.posX = Math.random() * (window_width - this.size * 2) + this.size;
+    this.speed = Math.random() * 3 + 1; // nueva velocidad aleatoria
+  }
+
+  // Detectar clic dentro del área aproximada de la estrella
+  isClicked(mouseX, mouseY) {
+    const dx = this.posX - mouseX;
+    const dy = this.posY - mouseY;
     const distance = Math.sqrt(dx * dx + dy * dy);
-    return distance < this.radius + other.radius;
-  }
-
-  // Separar círculos si están atorados (superpuestos)
-  resolveOverlap(other) {
-    const dx = this.posX - other.posX;
-    const dy = this.posY - other.posY;
-    const distance = Math.sqrt(dx * dx + dy * dy);
-
-    if (distance === 0) return; // Evitar división por 0
-
-    const overlap = this.radius + other.radius - distance;
-    if (overlap > 0) {
-      // Moverlos en direcciones opuestas a lo largo de la línea entre ellos
-      const correctionX = (dx / distance) * (overlap / 2);
-      const correctionY = (dy / distance) * (overlap / 2);
-
-      this.posX += correctionX;
-      this.posY += correctionY;
-      other.posX -= correctionX;
-      other.posY -= correctionY;
-    }
-  }
-
-  // Rebota (invierte dirección)
-  bounce() {
-    this.dx = -this.dx;
-    this.dy = -this.dy;
-  }
-
-  // Cambia color temporalmente (efecto flash)
-  flashColor() {
-    if (!this.isFlashing) {
-      this.isFlashing = true;
-      this.color = "#0000FF";
-      setTimeout(() => {
-        this.color = this.originalColor;
-        this.isFlashing = false;
-      }, 200); // 200 ms de flash azul
-    }
+    return distance <= this.size / 1.2; // área aproximada de clic
   }
 }
 
-// Arreglo de círculos
-let circles = [];
+// Arreglo de estrellas
+let stars = [];
 
-// Generar círculos aleatorios
-function generateCircles(n) {
+// Crear estrellas iniciales
+function generateStars(n) {
   for (let i = 0; i < n; i++) {
-    let radius = Math.random() * 30 + 20;
-    let x = Math.random() * (window_width - radius * 2) + radius;
-    let y = Math.random() * (window_height - radius * 2) + radius;
-    let color = `#${Math.floor(Math.random() * 16777215).toString(16)}`;
-    let speed = Math.random() * 4 + 1;
-    let text = `C${i + 1}`;
-    circles.push(new Circle(x, y, radius, color, text, speed));
+    let size = Math.random() * 30 + 25;
+    let x = Math.random() * (window_width - size * 2) + size;
+    let y = -Math.random() * window_height;
+    let color = `hsl(${Math.random() * 360}, 90%, 55%)`;
+    let speed = Math.random() * 3 + 1;
+    stars.push(new Star(x, y, size, color, speed));
   }
 }
 
-// Verificar colisiones entre círculos
-function checkCollisions() {
-  for (let i = 0; i < circles.length; i++) {
-    for (let j = i + 1; j < circles.length; j++) {
-      let c1 = circles[i];
-      let c2 = circles[j];
+// Detectar clic del mouse
+canvas.addEventListener("click", function (event) {
+  const rect = canvas.getBoundingClientRect();
+  const mouseX = event.clientX - rect.left;
+  const mouseY = event.clientY - rect.top;
 
-      if (c1.detectCollision(c2)) {
-        // Separar si están atorados
-        c1.resolveOverlap(c2);
-
-        // Cambiar color temporalmente
-        c1.flashColor();
-        c2.flashColor();
-
-        // Rebotar en dirección contraria
-        c1.bounce();
-        c2.bounce();
-      }
+  for (let i = stars.length - 1; i >= 0; i--) {
+    if (stars[i].isClicked(mouseX, mouseY)) {
+      removedCount++; // aumenta el contador
+      stars.splice(i, 1); // elimina la estrella
+      addNewStar(); // añade una nueva arriba
+      break;
     }
   }
+});
+
+// Agregar nueva estrella
+function addNewStar() {
+  let size = Math.random() * 30 + 25;
+  let x = Math.random() * (window_width - size * 2) + size;
+  let y = -size;
+  let color = `hsl(${Math.random() * 360}, 90%, 55%)`;
+  let speed = Math.random() * 3 + 1;
+  stars.push(new Star(x, y, size, color, speed));
 }
 
-// Animar los círculos
+// Animación principal
 function animate() {
   ctx.clearRect(0, 0, window_width, window_height);
-  checkCollisions(); // Verificar colisiones
-  circles.forEach(circle => circle.update(ctx));
+  stars.forEach(star => star.update(ctx));
+  drawCounter();
   requestAnimationFrame(animate);
 }
 
 // Iniciar
-generateCircles(20);
+generateStars(20);
 animate();
